@@ -66,6 +66,34 @@
             50% { opacity: 0.3; }
         }
 
+        /* Custom Ultra-Professional Select Dropdown Style */
+        select {
+            appearance: none !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='%23475569' viewBox='0 0 24 24'><path d='M7 10l5 5 5-5z'/></svg>") !important;
+            background-repeat: no-repeat !important;
+            background-position: left 0.85rem center !important;
+            background-size: 1.25rem !important;
+            padding-left: 2.75rem !important;
+            padding-right: 1rem !important;
+            cursor: pointer;
+            border-radius: 0.85rem;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        select:hover {
+            border-color: #38bdf8 !important;
+            background-color: #ffffff !important;
+        }
+
+        select:focus {
+            outline: none !important;
+            border-color: #0ea5e9 !important;
+            box-shadow: 0 0 0 3.5px rgba(14, 165, 233, 0.18) !important;
+            background-color: #ffffff !important;
+        }
+
         /* Printable Invoice Styles */
         @media print {
             body * { visibility: hidden; }
