@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم الإدارية الاحترافية - تطبيق قطرة للمياه</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Cairo -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        water: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        navy: '#0f172a',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .glass-header {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+        }
+        
+        .nav-item-active {
+            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+            color: white !important;
+            box-shadow: 0 4px 14px 0 rgba(14, 165, 233, 0.35);
+        }
+
+        .pulse-live {
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse-ring {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Printable Invoice Styles */
+        @media print {
+            body * { visibility: hidden; }
+            #printableInvoiceArea, #printableInvoiceArea * { visibility: visible; }
+            #printableInvoiceArea { position: absolute; left: 0; top: 0; width: 100%; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased flex h-screen overflow-hidden">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- Sidebar القائمة الجانبية -->
+    <aside id="sidebar" class="bg-slate-900 text-white w-64 border-l border-slate-800 flex flex-col transition-all duration-300 transform translate-x-full md:translate-x-0 fixed md:relative z-30 h-full shadow-2xl">
+        <!-- Logo & App Header -->
+        <div class="h-20 flex items-center justify-between px-5 border-b border-slate-800/80">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-water-600 to-water-400 flex items-center justify-center text-white shadow-lg shadow-water-500/30">
+                    <i class="fa-solid fa-faucet-drip text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg text-white tracking-wide">قطرة للمياه</h1>
+                    <p class="text-xs text-water-300 font-medium">نظام الطلب والتوزيع Smart</p>
+                </div>
+            </div>
+            <button id="closeSidebar" class="md:hidden text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="flex-1 overflow-y-auto py-5 px-3 space-y-1.5">
+            <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn nav-item-active w-full flex items-center justify-between px-4 py-3 text-slate-300 hover:bg-slate-800/80 rounded-xl font-semibold transition-all">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-chart-pie w-5 text-center text-lg"></i>
+                    <span>الرئيسية</span>
+                </div>
+                <span class="text-[10px] bg-water-500/20 text-water-300 px-2 py-0.5 rounded-full font-bold">مباشر</span>
+            </button>
+
+            <button onclick="switchTab('orders')" id="nav-orders" class="nav-btn w-full flex items-center justify-between px-4 py-3 text-slate-300 hover:bg-slate-800/80 rounded-xl font-semibold transition-all">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-truck-ramp-box w-5 text-center text-lg"></i>
+                    <span>إدارة الطلبات</span>
+                </div>
+                <span id="pendingBadge" class="bg-amber-500 text-slate-950 text-xs font-bold px-2 py-0.5 rounded-full">12</span>
+            </button>
+
+            <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn w-full flex items-center justify-between px-4 py-3 text-slate-300 hover:bg-slate-800/80 rounded-xl font-semibold transition-all">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-users w-5 text-center text-lg"></i>
+                    <span>إدارة العملاء</span>
+                </div>
+            </button>
+
+            <button onclick="switchTab('drivers')" id="nav-drivers" class="nav-btn w-full flex items-center justify-between px-4 py-3 text-slate-300 hover:bg-slate-800/80 rounded-xl font-semibold transition-all">
+                <div class="flex items-center justify-between w-full">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-id-card-clip w-5 text-center text-lg"></i>
+                        <span>السائقين والأسطول</span>
+                    </div>
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                </div>
+            </button>
+
+            <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn w-full flex items-center justify-between px-4 py-3 text-slate-300 hover:bg-slate-800/80 rounded-xl font-semibold transition-all">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-file-invoice-dollar w-5 text-center text-lg"></i>
+                    <span>التقارير والفواتير</span>
+                </div>
+            </button>
+
+            <button onclick="switchTab('notifications')" id="nav-notifications" class="nav-btn w-full flex items-center justify-between px-4 py-3 text-slate-300 hover:bg-slate-800/80 rounded-xl font-semibold transition-all">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-bell w-5 text-center text-lg"></i>
+                    <span>مركز الإشعارات</span>
+                </div>
+            </button>
+
+            <div class="pt-4 pb-1 px-3">
+                <p class="text-[11px] font-bold text-slate-400 tracking-wider uppercase">تطبيقات الجوال (App Store / Play)</p>
+            </div>
+
+            <button onclick="switchTab('mobile-preview')" id="nav-mobile-preview" class="nav-btn w-full flex items-center justify-between px-4 py-3 text-water-300 hover:bg-slate-800/80 rounded-xl font-semibold transition-all border border-water-500/20 bg-water-900/20">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-mobile-screen-button w-5 text-center text-lg"></i>
+                    <span>معاينة تطبيق العميل/السائق</span>
+                </div>
+                <i class="fa-solid fa-sparkles text-xs text-amber-400"></i>
+            </button>
+        </nav>
+
+        <!-- Sidebar Footer -->
+        <div class="p-4 border-t border-slate-800/80 bg-slate-950/40">
+            <div class="flex items-center gap-3">
+                <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Admin Avatar" class="w-9 h-9 rounded-xl border border-water-400/30 object-cover">
+                <div class="flex-1 overflow-hidden">
+                    <h4 class="text-sm font-bold text-slate-200 truncate">سعد الغامدي</h4>
+                    <p class="text-[11px] text-slate-400 truncate">مدير العمليات المركزية</p>
+                </div>
+                <button title="تسجيل الخروج" class="text-slate-400 hover:text-red-400 transition-colors">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+
+        <!-- Top Header -->
+        <header class="h-20 glass-header border-b border-slate-200/80 flex items-center justify-between px-6 z-20 sticky top-0">
+            <div class="flex items-center gap-3">
+                <button id="openSidebar" class="md:hidden text-slate-700 hover:text-water-600 p-2.5 rounded-xl bg-slate-100">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+
+                <!-- Search Button for Mobile Screens -->
+                <button onclick="openSearchModal('')" title="بحث الشامل" class="sm:hidden text-slate-700 hover:text-water-600 p-2.5 rounded-xl bg-slate-100 flex items-center justify-center">
+                    <i class="fa-solid fa-magnifying-glass text-lg"></i>
+                </button>
+
+                <!-- Universal Quick Search Bar for Desktop -->
+                <div class="relative hidden sm:block w-72 lg:w-96">
+                    <input type="text" id="globalSearch" placeholder="ابحث برقم الطلب، اسم العميل، الهاتف، السائق..." class="w-full bg-slate-100 text-sm rounded-xl pl-4 pr-10 py-2.5 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-water-500 focus:bg-white transition-all shadow-inner">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 absolute right-3.5 top-3 text-sm"></i>
+                </div>
+            </div>
+
+            <!-- Header Right Stats & Actions -->
+            <div class="flex items-center gap-4">
+
+                <!-- System Clock & Live Status -->
+                <div class="hidden lg:flex items-center gap-2 bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full text-xs font-bold border border-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-live"></span>
+                    <span id="liveClock">23:45:00</span>
+                    <span class="text-emerald-400">|</span>
+                    <span>النظام متصل بالخادم</span>
+                </div>
+
+                <!-- Quick New Order Button -->
+                <button onclick="openNewOrderModal()" class="bg-gradient-to-r from-water-500 to-water-600 hover:from-water-600 hover:to-water-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 shadow-md shadow-water-500/25 transition-all">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                    <span>طلب جديد</span>
+                </button>
+
+                <!-- Notifications Dropdown Trigger -->
+                <div class="relative">
+                    <button id="notifBtn" onclick="toggleNotifDropdown()" class="relative p-2.5 text-slate-600 hover:text-water-600 hover:bg-slate-100 rounded-xl transition-all">
+                        <i class="fa-solid fa-bell text-lg"></i>
+                        <span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-white"></span>
+                    </button>
+                    
+                    <!-- Notification Drawer / Dropdown -->
+                    <div id="notifDropdown" class="hidden absolute left-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-100 py-3 z-50">
+                        <div class="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
+                            <h4 class="font-bold text-sm text-slate-800">التنبيهات والإشعارات اللحظية</h4>
+                            <span class="text-xs text-water-600 font-semibold bg-water-50 px-2 py-0.5 rounded-md">4 جديدة</span>
+                        </div>
+                        <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                            <a href="#" class="p-3.5 flex gap-3 hover:bg-slate-50 transition-colors">
+                                <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-camera text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">تم رفع إثبات التنفيذ (صورة + GPS)</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">قام السائق محمود بإنهاء الطلب #ORD-0921 وتأكيد التسليم.</p>
+                                    <span class="text-[10px] text-slate-400 mt-1 block">قبل 3 دقائق</span>
+                                </div>
+                            </a>
+                            <a href="#" class="p-3.5 flex gap-3 hover:bg-slate-50 transition-colors">
+                                <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-cart-plus text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">طلب وايت مياه جديد (19 طن)</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">عميل جديد: مجمع الهدى السكني - حي الملقا.</p>
+                                    <span class="text-[10px] text-slate-400 mt-1 block">قبل 12 دقيقة</span>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </header>
+
+        <!-- Main Workspace (Dynamic Tab Content Area) -->
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-100/70 p-4 sm:p-6 lg:p-8">
+
+            <!-- TAB 1: OVERVIEW DASHBOARD (الرئيسية) -->
+            <section id="view-overview" class="tab-view space-y-6">
+
+                <!-- Header Title Banner -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-slate-800">لوحة المتابعة الحية وتوزيع العمليات</h2>
+                        <p class="text-xs text-slate-500 mt-1">متابعة طلبات وايتات ومياه الشرب بالوقت الفعلي في جميع مناطق التوزيع.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="refreshDashboardData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors">
+                            <i class="fa-solid fa-rotate text-water-600"></i>
+                            <span>تحديث البيانات</span>
+                        </button>
+                        <button onclick="switchTab('reports')" class="bg-water-50 hover:bg-water-100 text-water-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-water-200 transition-colors">
+                            <i class="fa-solid fa-file-pdf"></i>
+                            <span>تصدير التقرير</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 KPI Metrics Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    
+                    <!-- KPI 1 -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/60 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">طلبات اليوم الإجمالية</p>
+                                <h3 class="text-3xl font-black text-slate-800 mt-2">142 <span class="text-xs text-slate-400 font-normal">طلب</span></h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-water-50 text-water-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-truck-droplet"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center justify-between text-xs">
+                            <span class="text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <i class="fa-solid fa-arrow-trend-up"></i> +14.2%
+                            </span>
+                            <span class="text-slate-400">مقارنة بالأمس</span>
+                        </div>
+                        <div class="absolute bottom-0 left-0 right-0 h-1 bg-water-500"></div>
+                    </div>
+
+                    <!-- KPI 2 -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/60 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">السائقين المتاحين للخدمة</p>
+                                <h3 class="text-3xl font-black text-slate-800 mt-2">28 <span class="text-xs text-slate-400 font-normal">/ 35</span></h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-user-check"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center justify-between text-xs">
+                            <span class="text-slate-600 font-medium">7 سائقين في مهمات للتسليم</span>
+                            <span class="text-emerald-600 font-bold">80% تفرغ</span>
+                        </div>
+                        <div class="absolute bottom-0 left-0 right-0 h-1 bg-emerald-500"></div>
+                    </div>
+
+                    <!-- KPI 3 -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/60 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">العملاء النشطون هذا الشهر</p>
+                                <h3 class="text-3xl font-black text-slate-800 mt-2">1,240</h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center justify-between text-xs">
+                            <span class="text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <i class="fa-solid fa-user-plus"></i> +38 جديد
+                            </span>
+                            <span class="text-slate-400">عقود سكنية وتجارية</span>
+                        </div>
+                        <div class="absolute bottom-0 left-0 right-0 h-1 bg-indigo-500"></div>
+                    </div>
+
+                    <!-- KPI 4 -->
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/60 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">إيرادات اليوم (شامل الضريبة)</p>
+                                <h3 class="text-3xl font-black text-slate-800 mt-2">18,450 <span class="text-xs text-slate-400 font-normal">ر.س</span></h3>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-sack-dollar"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center justify-between text-xs">
+                            <span class="text-amber-600 font-bold">120 رد مياه مُنفذ</span>
+                            <span class="text-slate-400">معدل 153.7 ر.س / رد</span>
+                        </div>
+                        <div class="absolute bottom-0 left-0 right-0 h-1 bg-amber-500"></div>
+                    </div>
+                </div>
+
+                <!-- Interactive Charts Row -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- Analytics Line Chart -->
+                    <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm">
+                        <div class="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-lg">تحليلات إجمالي الطلبات والإيرادات الأسبوعية</h3>
+                                <p class="text-xs text-slate-400">توزيع إيرادات الردود وطلبات المياه باليوم</p>
+                            </div>
+                            <select class="bg-slate-50 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none">
+                                <option>آخر 7 أيام</option>
+                                <option>آخر 30 يوم</option>
+                                <option>هذا الشهر</option>
+                            </select>
+                        </div>
+                        <div class="h-72">
+                            <canvas id="revenueChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Water Service Type Doughnut Chart -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg mb-1">توزيع الخدمات حسب الطلب</h3>
+                            <p class="text-xs text-slate-400 mb-4">أنواع خدمات المياه الأكثر طلباً اليوم</p>
+                            <div class="h-56 relative flex items-center justify-center">
+                                <canvas id="serviceDoughnutChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-3 text-center text-xs">
+                            <div>
+                                <span class="block font-bold text-water-600">55%</span>
+                                <span class="text-slate-400">وايت 19 طن</span>
+                            </div>
+                            <div>
+                                <span class="block font-bold text-emerald-600">30%</span>
+                                <span class="text-slate-400">وايت 12 طن</span>
+                            </div>
+                            <div>
+                                <span class="block font-bold text-indigo-600">15%</span>
+                                <span class="text-slate-400">كراتين مياه</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Live Orders Table Preview -->
+                <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+                    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                        <div class="flex items-center gap-3">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500 pulse-live"></span>
+                            <h3 class="font-extrabold text-slate-800 text-lg">المتابعة المباشرة للطلبات المنفذة والحالية</h3>
+                        </div>
+                        <button onclick="switchTab('orders')" class="text-xs text-water-600 hover:text-water-700 font-bold flex items-center gap-1 hover:underline">
+                            <span>عرض كل الطلبات</span>
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-slate-100/70 text-slate-500 font-bold text-xs uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="px-6 py-3.5">رقم الطلب</th>
+                                    <th class="px-6 py-3.5">العميل & الموقع</th>
+                                    <th class="px-6 py-3.5">نوع الخدمة والردود</th>
+                                    <th class="px-6 py-3.5">السائق المكلف</th>
+                                    <th class="px-6 py-3.5">الموعد والتاريخ</th>
+                                    <th class="px-6 py-3.5">الحالة</th>
+                                    <th class="px-6 py-3.5">إثبات التنفيذ (صورة + GPS)</th>
+                                    <th class="px-6 py-3.5 text-center">خيارات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="overviewOrdersTbody" class="divide-y divide-slate-100 text-slate-700 font-medium">
+                                <!-- Dynamic Render from JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- TAB 2: ORDERS MANAGEMENT (إدارة الطلبات) -->
+            <section id="view-orders" class="tab-view hidden space-y-6">
+                
+                <!-- Orders Filter & Action Bar -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
+                    
+                    <!-- Status Filter Tabs -->
+                    <div class="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
+                        <button onclick="filterOrders('all')" class="order-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-water-500 text-white shadow-sm transition-all" data-status="all">الكل (142)</button>
+                        <button onclick="filterOrders('pending')" class="order-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all" data-status="pending">قيد الانتظار (12)</button>
+                        <button onclick="filterOrders('delivering')" class="order-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all" data-status="delivering">جاري التوصيل (18)</button>
+                        <button onclick="filterOrders('completed')" class="order-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all" data-status="completed">مكتمل وموثق (105)</button>
+                        <button onclick="filterOrders('cancelled')" class="order-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all" data-status="cancelled">ملغي (7)</button>
+                    </div>
+
+                    <div class="flex items-center gap-3 w-full md:w-auto">
+                        <button onclick="openNewOrderModal()" class="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>إضافة طلب جديد</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Full Orders Table -->
+                <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-slate-100/70 text-slate-500 font-bold text-xs uppercase border-b border-slate-200">
+                                <tr>
+                                    <th class="px-6 py-4">رقم الطلب</th>
+                                    <th class="px-6 py-4">اسم العميل & الجوال</th>
+                                    <th class="px-6 py-4">العنوان و إحداثيات GPS</th>
+                                    <th class="px-6 py-4">نوع الخدمة والردود</th>
+                                    <th class="px-6 py-4">السائق والمواصفات</th>
+                                    <th class="px-6 py-4">المبلغ الإجمالي</th>
+                                    <th class="px-6 py-4">الحالة والتحديث</th>
+                                    <th class="px-6 py-4 text-center">إثبات التنفيذ بالصورة</th>
+                                    <th class="px-6 py-4 text-center">الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fullOrdersTbody" class="divide-y divide-slate-100 text-slate-700 font-medium">
+                                <!-- Dynamic JS Render -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination Footer -->
+                    <div id="ordersPaginationFooter" class="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                        <!-- Dynamic Pagination JS Render -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: CUSTOMERS MANAGEMENT (إدارة العملاء) -->
+            <section id="view-customers" class="tab-view hidden space-y-6">
+                
+                <div class="flex justify-between items-center bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-800">قائمة العملاء والعقود</h2>
+                        <p class="text-xs text-slate-500 mt-1">متابعة سجل طلبات العملاء والعناوين المحفوظة والاشتراكات.</p>
+                    </div>
+                    <button onclick="showToast('تم فتح نافذة إضافة عميل جديد', 'info')" class="bg-water-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 hover:bg-water-700 transition-all">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span>إضافة عميل جديد</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="customersGrid">
+                    <!-- Dynamic Render of Customers -->
+                </div>
+            </section>
+
+            <!-- TAB 4: DRIVERS & FLEET (السائقين والأسطول) -->
+            <section id="view-drivers" class="tab-view hidden space-y-6">
+                
+                <!-- Title & Action Banner -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-800">إدارة أسطول السائقين والوايتات والتوزيع المباشر</h2>
+                        <p class="text-xs text-slate-500 mt-1">متابعة جاهزية السائقين، سعة الصهاريج، تتبع GPS، والتحكم بالأسطول.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openNewDriverModal()" class="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 shadow-md shadow-emerald-600/20 transition-all">
+                            <i class="fa-solid fa-truck-moving"></i>
+                            <span>إضافة سائق / صهريج جديد</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 Fleet KPI Metrics Row -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400">إجمالي شاحنات الأسطول</p>
+                            <h4 class="text-3xl font-black text-slate-800 mt-2"><span id="fleetTotalCount">5</span> <span class="text-xs font-normal text-slate-400">وايت/دينا</span></h4>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-water-50 text-water-600 flex items-center justify-center text-xl shadow-inner">
+                            <i class="fa-solid fa-truck-droplet"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400">سائقون متاحون للخدمة</p>
+                            <h4 class="text-3xl font-black text-emerald-600 mt-2"><span id="fleetAvailableCount">2</span> <span class="text-xs font-normal text-slate-400">جاهز للطلب</span></h4>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shadow-inner">
+                            <i class="fa-solid fa-user-check"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400">في مهمات توصيل حالياً</p>
+                            <h4 class="text-3xl font-black text-sky-600 mt-2"><span id="fleetDeliveringCount">2</span> <span class="text-xs font-normal text-slate-400">في الطريق</span></h4>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shadow-inner">
+                            <i class="fa-solid fa-route"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-slate-400">في الصيانة والتجهيز</p>
+                            <h4 class="text-3xl font-black text-amber-600 mt-2"><span id="fleetMaintenanceCount">1</span> <span class="text-xs font-normal text-slate-400">صهريج</span></h4>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shadow-inner">
+                            <i class="fa-solid fa-wrench"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter Toolbar -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+                        <button onclick="filterDrivers('all')" class="driver-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-water-600 text-white shadow-sm transition-all" data-driver-status="all">جميع السائقين (5)</button>
+                        <button onclick="filterDrivers('available')" class="driver-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all" data-driver-status="available">متاح للخدمة (2)</button>
+                        <button onclick="filterDrivers('delivering')" class="driver-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all" data-driver-status="delivering">في مهمة توصيل (2)</button>
+                        <button onclick="filterDrivers('maintenance')" class="driver-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all" data-driver-status="maintenance">تحت الصيانة (1)</button>
+                    </div>
+
+                    <div class="w-full sm:w-64 relative">
+                        <input type="text" id="driverSearchInput" oninput="searchDrivers(this.value)" placeholder="ابحث باسم السائق أو رقم اللوحة..." class="w-full bg-slate-100 text-xs rounded-xl pl-3 pr-9 py-2.5 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-water-500">
+                        <i class="fa-solid fa-search text-slate-400 absolute right-3 top-3 text-xs"></i>
+                    </div>
+                </div>
+
+                <!-- Dynamic Drivers Cards Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="driversGrid">
+                    <!-- Dynamic Render of Drivers -->
+                </div>
+            </section>
+
+            <!-- TAB 5: REPORTS & INVOICES (التقارير والفواتير) -->
+            <section id="view-reports" class="tab-view hidden space-y-6">
+                
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-800">التقارير الفواتير الضريبية (VAT 15%)</h2>
+                            <p class="text-xs text-slate-500 mt-1">استخراج وتقارير الفواتير الضريبية المعتمدة لردود مياه الشرب والتحلية.</p>
+                        </div>
+                        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all">
+                            <i class="fa-solid fa-print"></i>
+                            <span>طباعة تقرير الفواتير</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <p class="text-xs font-bold text-slate-400">إجمالي المبيعات قبل الضريبة</p>
+                            <h4 class="text-2xl font-extrabold text-slate-800 mt-1">160,391.30 <span class="text-xs font-normal">ر.س</span></h4>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <p class="text-xs font-bold text-slate-400">إجمالي ضريبة القيمة المضافة (15%)</p>
+                            <h4 class="text-2xl font-extrabold text-water-600 mt-1">24,058.70 <span class="text-xs font-normal">ر.س</span></h4>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <p class="text-xs font-bold text-slate-400">الإجمالي النهائي شامل الضريبة</p>
+                            <h4 class="text-2xl font-extrabold text-emerald-600 mt-1">184,450.00 <span class="text-xs font-normal">ر.س</span></h4>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Invoices Table -->
+                <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 font-bold text-slate-800 text-base">
+                        سجل الفواتير الضريبية المبسطة الصادرة
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-right text-sm">
+                            <thead class="bg-slate-100 text-slate-500 font-bold text-xs uppercase">
+                                <tr>
+                                    <th class="px-6 py-3.5">رقم الفاتورة</th>
+                                    <th class="px-6 py-3.5">العميل</th>
+                                    <th class="px-6 py-3.5">التاريخ والوقت</th>
+                                    <th class="px-6 py-3.5">الخدمة & الردود</th>
+                                    <th class="px-6 py-3.5">المبلغ قبل الضريبة</th>
+                                    <th class="px-6 py-3.5">الضريبة (15%)</th>
+                                    <th class="px-6 py-3.5">الإجمالي الصافي</th>
+                                    <th class="px-6 py-3.5 text-center">معاينة وتنزيل</th>
+                                </tr>
+                            </thead>
+                            <tbody id="invoicesTbody" class="divide-y divide-slate-100 font-medium">
+                                <!-- Dynamic Render -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 6: NOTIFICATIONS CENTER (مركز الإشعارات) -->
+            <section id="view-notifications" class="tab-view hidden space-y-6">
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Send Notification Form -->
+                    <div class="lg:col-span-1 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm space-y-4">
+                        <div class="border-b border-slate-100 pb-3">
+                            <h3 class="font-extrabold text-slate-800 text-lg">إرسال إشعار لحظي (Push Notification)</h3>
+                            <p class="text-xs text-slate-400">بث الإشعارات على تطبيقي App Store & Google Play</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">الفئة المستهدفة</label>
+                            <select id="notifTarget" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold focus:ring-2 focus:ring-water-500">
+                                <option value="all_clients">جميع العملاء (تطبيق العميل)</option>
+                                <option value="all_drivers">جميع السائقين (تطبيق السائق)</option>
+                                <option value="active_order">أصحاب الطلبات الجارية فقط</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">عنوان الإشعار</label>
+                            <input type="text" id="notifTitle" placeholder="مثال: خصم 20% على طلبات المياه لهذا اليوم" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-water-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">نص الرسالة</label>
+                            <textarea id="notifBody" rows="4" placeholder="اكتب نص الإشعار هنا..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-water-500"></textarea>
+                        </div>
+                        <button onclick="sendPushNotification()" class="w-full bg-water-600 hover:bg-water-700 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-water-500/20 transition-all">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>إرسال الإشعار الآن</span>
+                        </button>
+                    </div>
+
+                    <!-- Sent Notifications Log -->
+                    <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/60 shadow-sm space-y-4">
+                        <h3 class="font-extrabold text-slate-800 text-lg border-b border-slate-100 pb-3">سجل الإشعارات المرسلة مؤخراً</h3>
+                        <div class="space-y-3" id="notificationsHistory">
+                            <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-start">
+                                <div class="flex gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-water-100 text-water-600 flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-bullhorn text-sm"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-xs text-slate-800">تحديث حالة الطلب أوتوماتيكياً</h4>
+                                        <p class="text-xs text-slate-500 mt-0.5">تم إرسال إشعار للعميل: وايت المياه في الطريق إليك الآن مع السائق سعيد.</p>
+                                        <span class="text-[10px] text-slate-400 mt-1 block">تطبيق العميل • منذ 10 دقائق</span>
+                                    </div>
+                                </div>
+                                <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">تم التوصيل</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 7: MOBILE APPS PREVIEW (معاينة تطبيقي العميل والسائق) -->
+            <section id="view-mobile-preview" class="tab-view hidden space-y-6">
+                
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-800">معاينة تفاعلية لتطبيقات الجوال (App Store & Google Play)</h2>
+                        <p class="text-xs text-slate-500 mt-1">شاشات حية لتطبيق العميل لطلب الخدمة وتطبيق السائق لرفع إثبات التنفيذ بالصور.</p>
+                    </div>
+
+                    <!-- Mobile App Switcher Tabs -->
+                    <div class="flex items-center bg-slate-100 p-1 rounded-xl">
+                        <button onclick="switchMobileMockup('client')" id="btn-mockup-client" class="px-4 py-2 rounded-lg text-xs font-bold bg-white text-water-600 shadow-sm transition-all">
+                            <i class="fa-solid fa-user-gear ml-1"></i> تطبيق العميل
+                        </button>
+                        <button onclick="switchMobileMockup('driver')" id="btn-mockup-driver" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all">
+                            <i class="fa-solid fa-truck-steering-wheel ml-1"></i> تطبيق السائق (رفع إثبات التنفيذ)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Smartphone Frames Container -->
+                <div class="flex justify-center items-center py-6 bg-slate-900 rounded-3xl p-6 shadow-2xl relative overflow-hidden">
+                    
+                    <!-- Glass Background Effects -->
+                    <div class="absolute -top-24 -left-24 w-96 h-96 bg-water-500/20 rounded-full blur-3xl"></div>
+                    <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
+
+                    <!-- Smartphone Device Shell -->
+                    <div class="w-[360px] h-[720px] bg-slate-950 rounded-[48px] p-3 border-4 border-slate-800 shadow-2xl relative flex flex-col z-10 ring-1 ring-slate-700">
+                        <!-- Speaker / Dynamic Notch -->
+                        <div class="w-32 h-5 bg-slate-900 rounded-b-2xl mx-auto absolute top-3 left-0 right-0 z-40 flex items-center justify-center gap-2">
+                            <div class="w-3 h-3 rounded-full bg-slate-950"></div>
+                            <div class="w-10 h-1 bg-slate-800 rounded-full"></div>
+                        </div>
+
+                        <!-- Phone Inner Screen -->
+                        <div class="w-full h-full bg-slate-50 rounded-[38px] overflow-hidden flex flex-col pt-7 relative text-slate-800">
+                            
+                            <!-- CLIENT APP MOCKUP SCREEN -->
+                            <div id="screen-client-app" class="flex-1 flex flex-col justify-between overflow-y-auto">
+                                <!-- App Header -->
+                                <div class="bg-gradient-to-r from-water-600 to-water-500 text-white p-4 pt-3 flex justify-between items-center shadow-md">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-droplet text-lg text-water-200"></i>
+                                        <span class="font-extrabold text-sm tracking-wide">قطرة مياه</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 text-xs">
+                                        <i class="fa-solid fa-location-dot text-amber-300"></i>
+                                        <span class="font-medium text-[11px] truncate max-w-[120px]">الرياض - حي حطين</span>
+                                    </div>
+                                </div>
+
+                                <!-- App Body -->
+                                <div class="p-4 space-y-4">
+                                    
+                                    <!-- Banner -->
+                                    <div class="bg-gradient-to-r from-water-900 to-slate-900 text-white p-3.5 rounded-2xl shadow-sm relative overflow-hidden">
+                                        <p class="text-[10px] text-water-300 font-bold">خدمة التوصيل السريع 24/7</p>
+                                        <h4 class="font-black text-xs mt-0.5">اطلب وايت مياه الصالحة للشرب الآن</h4>
+                                        <span class="inline-block mt-2 bg-water-500 text-[10px] font-bold px-2 py-0.5 rounded-md">وصول خلال 30 دقيقة</span>
+                                    </div>
+
+                                    <!-- Service Selector -->
+                                    <div>
+                                        <p class="text-xs font-bold text-slate-700 mb-2">اختر نوع الخدمة وحجم الوايت:</p>
+                                        <div class="grid grid-cols-2 gap-2 text-xs">
+                                            <div class="p-2.5 rounded-xl border-2 border-water-500 bg-water-50 font-bold text-water-800 text-center">
+                                                <i class="fa-solid fa-truck-droplet text-water-600 block text-lg mb-1"></i>
+                                                وايت مياه (19 طن)
+                                                <span class="block text-[10px] text-slate-500 font-normal mt-0.5">180 ر.س</span>
+                                            </div>
+                                            <div class="p-2.5 rounded-xl border border-slate-200 font-bold text-slate-700 text-center hover:bg-slate-50">
+                                                <i class="fa-solid fa-truck text-slate-400 block text-lg mb-1"></i>
+                                                وايت مياه (12 طن)
+                                                <span class="block text-[10px] text-slate-500 font-normal mt-0.5">130 ر.س</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Number of Loads & Schedule -->
+                                    <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2.5 text-xs">
+                                        <div class="flex justify-between items-center">
+                                            <span class="font-bold text-slate-700">عدد الردود المطلوب:</span>
+                                            <div class="flex items-center gap-3 bg-slate-100 px-2 py-1 rounded-lg">
+                                                <button class="font-bold text-water-600 text-base">-</button>
+                                                <span class="font-extrabold text-sm">2 ردود</span>
+                                                <button class="font-bold text-water-600 text-base">+</button>
+                                            </div>
+                                        </div>
+                                        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+                                            <span class="font-bold text-slate-700">موعد التنفيذ:</span>
+                                            <span class="text-xs text-water-600 font-bold bg-water-50 px-2 py-0.5 rounded-md">التوصيل الفوري الان</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Active Order Live Tracker -->
+                                    <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-xs space-y-1.5">
+                                        <div class="flex justify-between items-center">
+                                            <span class="font-bold text-emerald-800">حالة طلبك الحالي #ORD-0922</span>
+                                            <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-live"></span>
+                                        </div>
+                                        <p class="text-[11px] text-emerald-700">السائق سعيد فهد في الطريق إليك (يبعد 1.2 كم).</p>
+                                    </div>
+                                </div>
+
+                                <!-- App Bottom Submit -->
+                                <div class="p-3 bg-white border-t border-slate-200">
+                                    <button onclick="showToast('تم إرسال الطلب من تطبيق العميل!', 'success')" class="w-full bg-water-600 hover:bg-water-700 text-white font-extrabold py-3 rounded-xl text-xs shadow-md shadow-water-500/30">
+                                        تأكيد اﻟﻄﻠﺐ ورﻓﻊ اﻟﻤﻮﻗﻊ (GPS)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- DRIVER APP MOCKUP SCREEN (إثبات التنفيذ) -->
+                            <div id="screen-driver-app" class="flex-1 flex flex-col justify-between overflow-y-auto hidden">
+                                <!-- App Header -->
+                                <div class="bg-slate-900 text-white p-4 pt-3 flex justify-between items-center shadow-md">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-truck-steering-wheel text-amber-400"></i>
+                                        <span class="font-extrabold text-sm">تطبيق السائق - قطرة</span>
+                                    </div>
+                                    <span class="bg-emerald-500/20 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full">متصل بالخدمة</span>
+                                </div>
+
+                                <!-- Driver App Body -->
+                                <div class="p-4 space-y-3.5 text-xs">
+                                    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                                            <span class="font-bold text-slate-800">مهمة توصيل #ORD-0921</span>
+                                            <span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">في موقع العميل</span>
+                                        </div>
+                                        <div class="mt-2 space-y-1 text-slate-600 text-[11px]">
+                                            <p><i class="fa-solid fa-user ml-1 text-water-600"></i> العميل: أحمد محمد العتيبي</p>
+                                            <p><i class="fa-solid fa-location-dot ml-1 text-red-500"></i> الرياض - حي الورود - شارع العليا</p>
+                                            <p><i class="fa-solid fa-box ml-1 text-emerald-600"></i> المطلوبة: وايت 12 طن (1 رد)</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Proof of Delivery Section (إثبات التنفيذ) -->
+                                    <div class="bg-slate-100 p-3 rounded-xl border border-slate-300 space-y-2">
+                                        <h5 class="font-extrabold text-slate-800 text-xs flex items-center gap-1.5">
+                                            <i class="fa-solid fa-camera text-water-600"></i>
+                                            رفع صورة إثبات التنفيذ والعدّاد:
+                                        </h5>
+                                        
+                                        <!-- Mock Camera Capture Box -->
+                                        <div class="w-full h-32 bg-slate-800 rounded-lg overflow-hidden relative group cursor-pointer border-2 border-dashed border-water-400 flex items-center justify-center">
+                                            <img src="https://images.unsplash.com/photo-1541888946425-d0fbb186a5b3?w=500&auto=format&fit=crop&q=80" alt="Water Delivery Proof" class="w-full h-full object-cover">
+                                            
+                                            <!-- Watermark GPS Stamp overlay -->
+                                            <div class="absolute bottom-1 right-1 left-1 bg-black/75 backdrop-blur-sm text-[9px] text-white p-1.5 rounded text-right space-y-0.5">
+                                                <p class="font-bold text-emerald-400"><i class="fa-solid fa-circle-check"></i> موثق بالوقت و GPS</p>
+                                                <p>التاريخ: 2026-07-27 10:30 AM</p>
+                                                <p>الموقع: 24.7742 N, 46.6380 E</p>
+                                            </div>
+                                        </div>
+                                        <p class="text-[10px] text-slate-500">يتم تسجيل الوقت والتاريخ والإحداثيات تلقائياً في الصورة.</p>
+                                    </div>
+                                </div>
+
+                                <!-- Driver App Submit -->
+                                <div class="p-3 bg-white border-t border-slate-200">
+                                    <button onclick="showToast('تم إنهاء الطلب ورفع إثبات التنفيذ بنجاح!', 'success')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl text-xs shadow-md shadow-emerald-500/30 flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-check-circle"></i>
+                                        تأكيد الإفراغ وإتمام الطلب
+                                    </button>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODAL 1: NEW ORDER CREATION MODAL -->
+    <div id="newOrderModal" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="bg-gradient-to-r from-water-600 to-water-700 text-white p-5 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-truck-droplet text-xl"></i>
+                    <h3 class="font-extrabold text-base">إضافة طلب وايت / مياه جديد</h3>
+                </div>
+                <button onclick="closeNewOrderModal()" class="text-white/80 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="newOrderForm" onsubmit="handleCreateOrder(event)" class="p-6 space-y-4 text-xs font-bold text-slate-700">
+                <div>
+                    <label class="block mb-1">اسم العميل</label>
+                    <input type="text" id="orderCustomer" required placeholder="مثال: عبدالأحد العتيبي" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1">نوع الخدمة المطلوب</label>
+                        <select id="orderService" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                            <option value="وايت مياه (19 طن)">وايت مياه (19 طن)</option>
+                            <option value="وايت مياه (12 طن)">وايت مياه (12 طن)</option>
+                            <option value="كراتين مياه (20 كرتون)">كراتين مياه (20 كرتون)</option>
+                            <option value="صهريج مياه تحلية">صهريج مياه تحلية</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1">عدد الردود (المرات)</label>
+                        <input type="number" id="orderLoads" value="1" min="1" max="10" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block mb-1">العنوان والحي (GPS Coordinates)</label>
+                    <input type="text" id="orderAddress" required placeholder="الرياض - حي النزهة - شارع الأمل" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1">تعيين السائق</label>
+                        <select id="orderDriver" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                            <option value="محمود عبدالله">محمود عبدالله (وايت 19 طن)</option>
+                            <option value="سعيد فهد">سعيد فهد (وايت 12 طن)</option>
+                            <option value="خالد المطيري">خالد المطيري (دينا كراتين)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1">تاريخ وموعد التسليم</label>
+                        <input type="text" id="orderSchedule" value="اليوم، 04:00 مساءً" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex gap-3">
+                    <button type="submit" class="flex-1 bg-water-600 hover:bg-water-700 text-white font-bold py-3 rounded-xl transition-all shadow-md">
+                        حفظ وإنشاء الطلب
+                    </button>
+                    <button type="button" onclick="closeNewOrderModal()" class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl">
+                        إلغاء
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: PROOF OF DELIVERY PHOTO MODAL (إثبات التنفيذ بالصور) -->
+    <div id="proofModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden">
+            <div class="bg-slate-900 text-white p-5 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-camera text-emerald-400"></i>
+                    <h3 class="font-extrabold text-base" id="proofModalTitle">إثبات التنفيذ بالصور موثق بـ (GPS + الوقت)</h3>
+                </div>
+                <button onclick="closeProofModal()" class="text-white/80 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Large Image Preview with Stamp -->
+                <div class="relative rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-950 h-72 flex items-center justify-center">
+                    <img id="proofModalImg" src="https://images.unsplash.com/photo-1541888946425-d0fbb186a5b3?w=800&auto=format&fit=crop&q=80" alt="Proof Photo" class="w-full h-full object-cover">
+                    
+                    <!-- Watermark Stamp Overlay -->
+                    <div class="absolute bottom-3 right-3 left-3 bg-slate-950/85 backdrop-blur-md text-white p-3 rounded-xl border border-slate-700/80 text-xs space-y-1">
+                        <div class="flex justify-between items-center text-emerald-400 font-bold">
+                            <span><i class="fa-solid fa-circle-check"></i> تم التوثيق التلقائي عبر الكاميرا</span>
+                            <span class="bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded-full">معتمد رسمياً</span>
+                        </div>
+                        <p class="text-slate-300 font-mono">📅 الوقت والتاريخ: <span id="proofTime">2026-07-27 10:30:15 AM</span></p>
+                        <p class="text-slate-300 font-mono">📍 الإحداثيات: <span id="proofGPS">24.774261 N, 46.638019 E (الرياض - حي الورود)</span></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <span class="text-slate-400 block font-bold">السائق المنفذ:</span>
+                        <span class="font-extrabold text-slate-800" id="proofDriver">محمود عبدالله</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block font-bold">توقيع واستلام العميل:</span>
+                        <span class="font-extrabold text-emerald-600" id="proofCustomer">تم التوقيع إلكترونياً</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="closeProofModal()" class="bg-water-600 text-white font-bold px-6 py-2.5 rounded-xl text-xs hover:bg-water-700 transition-all">
+                        إغلاق النافذة
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: SEARCH RESULTS MODAL (مودال نتائج البحث) -->
+    <div id="searchResultsModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[85vh] flex flex-col animate-in fade-in zoom-in duration-200">
+            <div class="bg-slate-900 text-white p-5 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-magnifying-glass text-water-400"></i>
+                    <h3 class="font-extrabold text-base">نتائج البحث الشامل بالنظام</h3>
+                </div>
+                <button onclick="closeSearchModal()" class="text-white/80 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-4 bg-slate-100 border-b border-slate-200 shrink-0">
+                <div class="relative">
+                    <input type="text" id="modalSearchInput" placeholder="اكتب للبحث عن طلب، عميل، رقم هاتف، سائق، أو موقع..." class="w-full bg-white text-sm rounded-xl pl-4 pr-10 py-3 border border-slate-300 focus:ring-2 focus:ring-water-500 font-bold">
+                    <i class="fa-solid fa-search text-slate-400 absolute right-3.5 top-3.5 text-sm"></i>
+                </div>
+            </div>
+
+            <div id="searchResultsContent" class="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800">
+                <!-- Dynamic Search Output -->
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-between items-center text-xs shrink-0">
+                <span id="searchResultCount" class="text-slate-500 font-bold">تم العثور على 0 نتيجة</span>
+                <button onclick="closeSearchModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2 rounded-xl">
+                    إغلاق
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: DELETE CONFIRMATION MODAL (مودال تأكيد الحذف الاحترافي) -->
+    <div id="deleteConfirmModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="p-6 text-center space-y-4">
+                <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl mx-auto shadow-inner">
+                    <i class="fa-solid fa-trash-can"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-slate-800 text-lg">تأكيد حذف الطلب</h3>
+                    <p class="text-xs text-slate-500 mt-1.5" id="deleteConfirmText">هل أنت تأكد من رغبتك في إزالة هذا الطلب؟ لا يمكن التراجع عن هذا الإجراء.</p>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="confirmDeleteOrder()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 rounded-xl text-xs transition-all shadow-md">
+                        نعم، تأكيد الحذف
+                    </button>
+                    <button onclick="closeDeleteConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-xs">
+                        إلغاء
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: NEW DRIVER MODAL (مودال إضافة سائق جديد) -->
+    <div id="newDriverModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white p-5 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-truck-moving text-xl"></i>
+                    <h3 class="font-extrabold text-base">إضافة سائق / صهريج جديد للأسطول</h3>
+                </div>
+                <button onclick="closeNewDriverModal()" class="text-white/80 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="newDriverForm" onsubmit="handleCreateDriver(event)" class="p-6 space-y-4 text-xs font-bold text-slate-700">
+                <div>
+                    <label class="block mb-1">اسم السائق الثلاثي</label>
+                    <input type="text" id="driverName" required placeholder="مثال: سلمان ناصر القحطاني" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1">رقم جوال السائق</label>
+                        <input type="tel" id="driverPhone" required placeholder="050xxxxxxx" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block mb-1">حالة التفرغ الأولى</label>
+                        <select id="driverStatus" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-emerald-500">
+                            <option value="available">متاح للخدمة 🟢</option>
+                            <option value="maintenance">تحت الصيانة 🔧</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1">نوع الشاحنة / الصهريج</label>
+                        <select id="driverVehicle" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-emerald-500">
+                            <option value="وايت مياه شرب (19 طن)">وايت مياه شرب (19 طن)</option>
+                            <option value="وايت مياه شرب (12 طن)">وايت مياه شرب (12 طن)</option>
+                            <option value="صهريج مياه تحلية (25 طن)">صهريج مياه تحلية (25 طن)</option>
+                            <option value="دينا نقل كراتين مياه">دينا نقل كراتين مياه</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block mb-1">رقم اللوحة</label>
+                        <input type="text" id="driverPlate" required placeholder="مثال: ح ك م 4567" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block mb-1">سعة الصهريج الحجمية</label>
+                    <input type="text" id="driverCapacity" required placeholder="مثال: 19,000 لتر" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex gap-3">
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition-all shadow-md">
+                        إضافة السائق الآن
+                    </button>
+                    <button type="button" onclick="closeNewDriverModal()" class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl">
+                        إلغاء
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 6: DRIVER LIVE GPS TRACK MODAL (مودال تتبع الموقع المباشر للسائق) -->
+    <div id="driverGpsModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="bg-slate-900 text-white p-5 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-location-dot text-emerald-400"></i>
+                    <h3 class="font-extrabold text-base" id="gpsModalTitle">التتبع المباشر لمركبة السائق (GPS)</h3>
+                </div>
+                <button onclick="closeDriverGpsModal()" class="text-white/80 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Map Visualizer Shell -->
+                <div class="relative rounded-2xl overflow-hidden border-2 border-slate-200 bg-slate-900 h-64 flex items-center justify-center">
+                    <img src="https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=800&auto=format&fit=crop&q=80" alt="Map View" class="w-full h-full object-cover opacity-60">
+                    
+                    <!-- Live Pin Overlay -->
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <div class="relative flex items-center justify-center">
+                            <span class="w-12 h-12 rounded-full bg-emerald-500/30 animate-ping absolute"></span>
+                            <div class="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center text-lg shadow-xl border-2 border-white relative z-10">
+                                <i class="fa-solid fa-truck-droplet"></i>
+                            </div>
+                        </div>
+                        <span class="mt-2 bg-slate-900/90 text-white text-[11px] font-extrabold px-3 py-1 rounded-full border border-slate-700 shadow-md" id="gpsDriverName">
+                            محمود عبدالله • سرعة 42 كم/س
+                        </span>
+                    </div>
+
+                    <div class="absolute bottom-2 right-2 bg-slate-950/80 text-[10px] text-emerald-400 font-mono px-2 py-1 rounded border border-slate-800">
+                        GPS Active: 24.7742 N, 46.6380 E
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-600">المهمة الحالية:</span>
+                        <span class="font-extrabold text-slate-800" id="gpsDriverTask">توصيل طلب #ORD-0921</span>
+                    </div>
+                    <div class="flex justify-between items-center border-t border-slate-200/80 pt-2">
+                        <span class="font-bold text-slate-600">حالة الصهريج والوقود:</span>
+                        <span class="font-extrabold text-emerald-600" id="gpsDriverFuel">الوقود 85% • الصهريج ممتلئ</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="closeDriverGpsModal()" class="bg-slate-900 text-white font-bold px-6 py-2.5 rounded-xl text-xs hover:bg-slate-800">
+                        إغلاق الخريطة
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINTABLE INVOICE AREA (Hidden normally, shown on print) -->
+    <div id="printableInvoiceArea" class="hidden p-8 bg-white text-slate-900 font-sans">
+        <div class="border-b-2 border-water-600 pb-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-black text-water-700">شركة قطرة لتوزيع المياه</h1>
+                <p class="text-xs text-slate-500">فاتورة ضريبية مبسطة - Simplified Tax Invoice</p>
+                <p class="text-xs font-mono text-slate-600 mt-1">الرقم الضريبي: 310928374100003</p>
+            </div>
+            <div class="text-left">
+                <h3 class="font-bold text-lg text-slate-800" id="printInvNum">#INV-2026-0921</h3>
+                <p class="text-xs text-slate-500" id="printInvDate">التاريخ: 2026-07-27</p>
+            </div>
+        </div>
+
+        <div class="py-6 grid grid-cols-2 gap-4 text-xs">
+            <div>
+                <h4 class="font-bold text-slate-700 mb-1">بيانات العميل:</h4>
+                <p id="printCustName">اسم العميل: أحمد محمد العتيبي</p>
+                <p id="printCustAddr">العنوان: الرياض - حي الورود</p>
+            </div>
+            <div>
+                <h4 class="font-bold text-slate-700 mb-1">تفاصيل التوصيل:</h4>
+                <p id="printDriverName">السائق: محمود عبدالله</p>
+                <p id="printService">الخدمة: وايت مياه (19 طن) - 1 رد</p>
+            </div>
+        </div>
+
+        <table class="w-full text-right text-xs border border-slate-300">
+            <thead class="bg-slate-100 border-b border-slate-300 font-bold">
+                <tr>
+                    <th class="p-2">الخدمة</th>
+                    <th class="p-2">الكمية / الردود</th>
+                    <th class="p-2">السعر قبل الضريبة</th>
+                    <th class="p-2">الضريبة (15%)</th>
+                    <th class="p-2">الإجمالي</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="border-b border-slate-200">
+                    <td class="p-2" id="invTableDesc">توصيل وايت مياه صالح للشرب 19 طن</td>
+                    <td class="p-2">1</td>
+                    <td class="p-2" id="invTableSub">156.52 ر.س</td>
+                    <td class="p-2" id="invTableVat">23.48 ر.س</td>
+                    <td class="p-2 font-bold" id="invTableTotal">180.00 ر.س</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="mt-6 flex justify-between items-center text-xs">
+            <div class="border p-2 rounded">
+                <p class="font-mono text-[10px]">ZATCA QR Code Verified ✓</p>
+            </div>
+            <div class="text-left font-bold space-y-1">
+                <p>الإجمالي الخاضع للضريبة: 156.52 ر.س</p>
+                <p>ضريبة القيمة المضافة (15%): 23.48 ر.س</p>
+                <p class="text-sm font-black text-water-700">المبلغ الإجمالي المستحق: 180.00 ر.س</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC & STATE MANAGEMENT -->
+    <script>
+        // Global App Data State
+        let ordersState = [
+            { id: 'ORD-0921', customer: 'أحمد محمد العتيبي', phone: '0501234567', location: 'الرياض - حي الورود', gps: '24.7742, 46.6380', service: 'وايت مياه (19 طن)', loads: 1, driver: 'محمود عبدالله', time: 'اليوم, 10:30 ص', status: 'completed', price: 180, proofImg: 'https://images.unsplash.com/photo-1541888946425-d0fbb186a5b3?w=800&auto=format&fit=crop&q=80' },
+            { id: 'ORD-0922', customer: 'سالم سعد العتيبي', phone: '0559876543', location: 'الرياض - حي النزهة', gps: '24.7500, 46.6700', service: 'كراتين مياه (20 كرتون)', loads: 2, driver: 'سعيد فهد', time: 'اليوم, 12:00 م', status: 'delivering', price: 140, proofImg: '' },
+            { id: 'ORD-0923', customer: 'فاطمة الزهراء', phone: '0543210987', location: 'الرياض - حي الشاطئ', gps: '24.7900, 46.6100', service: 'وايت مياه (12 طن)', loads: 1, driver: 'خالد المطيري', time: 'غداً, 09:00 ص', status: 'pending', price: 130, proofImg: '' },
+            { id: 'ORD-0924', customer: 'شركة الأفق للمقاولات', phone: '0511223344', location: 'الرياض - حي الملقا', gps: '24.8100, 46.6000', service: 'صهريج مياه تحلية', loads: 4, driver: 'محمود عبدالله', time: 'اليوم, 02:15 م', status: 'completed', price: 720, proofImg: 'https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=800&auto=format&fit=crop&q=80' },
+            { id: 'ORD-0925', customer: 'مجمع الهدى السكني', phone: '0566778899', location: 'الرياض - حي الياسمين', gps: '24.8300, 46.6400', service: 'وايت مياه (19 طن)', loads: 2, driver: 'سعيد فهد', time: 'اليوم, 04:00 م', status: 'delivering', price: 360, proofImg: '' },
+            { id: 'ORD-0926', customer: 'عبدالعزيز الشمري', phone: '0522334455', location: 'الرياض - حي الصحافة', gps: '24.7900, 46.6500', service: 'وايت مياه (12 طن)', loads: 1, driver: 'محمود عبدالله', time: 'اليوم, 05:30 م', status: 'pending', price: 130, proofImg: '' },
+            { id: 'ORD-0927', customer: 'مستشفى السلام', phone: '0588990011', location: 'الرياض - حي السليمانية', gps: '24.7100, 46.7000', service: 'صهريج مياه تحلية', loads: 5, driver: 'خالد المطيري', time: 'اليوم, 06:00 م', status: 'completed', price: 900, proofImg: 'https://images.unsplash.com/photo-1541888946425-d0fbb186a5b3?w=800&auto=format&fit=crop&q=80' },
+            { id: 'ORD-0928', customer: 'منيرة الدوسري', phone: '0533445566', location: 'الرياض - حي النفل', gps: '24.7800, 46.6600', service: 'كراتين مياه (20 كرتون)', loads: 3, driver: 'سعيد فهد', time: 'غداً, 10:00 ص', status: 'pending', price: 210, proofImg: '' }
+        ];
+
+        let customersData = [
+            { name: 'أحمد محمد العتيبي', phone: '0501234567', type: 'سكني (فيلا)', totalOrders: 14, totalSpent: '2,520 ر.س', status: 'نشط' },
+            { name: 'شركة الأفق للمقاولات', phone: '0511223344', type: 'تجاري / مشروع', totalOrders: 28, totalSpent: '14,800 ر.س', status: 'عقد دائم' },
+            { name: 'مجمع الهدى السكني', phone: '0566778899', type: 'مجمع مكاتب', totalOrders: 9, totalSpent: '3,240 ر.س', status: 'نشط' }
+        ];
+
+        let driversData = [
+            { id: 'DRV-101', name: 'محمود عبدالله العسيري', phone: '0509998877', vehicle: 'وايت مياه شرب (19 طن)', plate: 'أ د س 1234', capacity: '19,000 لتر', status: 'delivering', currentTask: 'توصيل طلب #ORD-0921 (حي الورود)', rating: '4.9', trips: 142, fuel: '85%', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80', lat: 24.7742, lng: 46.6380 },
+            { id: 'DRV-102', name: 'سعيد فهد القحطاني', phone: '0554443322', vehicle: 'وايت مياه شرب (12 طن)', plate: 'ب ر ط 5678', capacity: '12,000 لتر', status: 'available', currentTask: 'جاهز لاستلام طلبات جديدة', rating: '4.8', trips: 98, fuel: '92%', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80', lat: 24.7500, lng: 46.6700 },
+            { id: 'DRV-103', name: 'خالد مطلق المطيري', phone: '0541112233', vehicle: 'دينا نقل كراتين مياه', plate: 'ح ل م 9012', capacity: '350 كرتون', status: 'available', currentTask: 'جاهز لاستلام طلبات جديدة', rating: '5.0', trips: 210, fuel: '78%', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80', lat: 24.7900, lng: 46.6100 },
+            { id: 'DRV-104', name: 'عمر عبدالرحمن الشهري', phone: '0567778899', vehicle: 'صهريج مياه تحلية (25 طن)', plate: 'ر س ن 4321', capacity: '25,000 لتر', status: 'delivering', currentTask: 'توصيل طلب #ORD-0924 (حي الملقا)', rating: '4.7', trips: 85, fuel: '65%', avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80', lat: 24.8100, lng: 46.6000 },
+            { id: 'DRV-105', name: 'فهد إبراهيم الدوسري', phone: '0534445566', vehicle: 'وايت مياه شرب (19 طن)', plate: 'ع ط م 8765', capacity: '19,000 لتر', status: 'maintenance', currentTask: 'صيانة دورية وتغيير الفلاتر', rating: '4.9', trips: 176, fuel: '40%', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80', lat: 24.7200, lng: 46.6900 }
+        ];
+
+        // Pagination State
+        let currentOrdersPage = 1;
+        const ordersPerPage = 4;
+        let currentOrdersFilter = 'all';
+
+        // Initialize Page
+        document.addEventListener('DOMContentLoaded', () => {
+            renderOverviewOrders();
+            renderFullOrders(currentOrdersFilter, currentOrdersPage);
+            renderCustomers();
+            renderDrivers();
+            renderInvoices();
+            initCharts();
+            startLiveClock();
+
+            // Mobile sidebar toggle
+            document.getElementById('openSidebar')?.addEventListener('click', () => {
+                document.getElementById('sidebar').classList.remove('translate-x-full');
+            });
+            document.getElementById('closeSidebar')?.addEventListener('click', () => {
+                document.getElementById('sidebar').classList.add('translate-x-full');
+            });
+
+            // Global Live Search Event Listeners
+            const globalSearchInput = document.getElementById('globalSearch');
+            const modalSearchInput = document.getElementById('modalSearchInput');
+
+            globalSearchInput?.addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+                if(query.length > 0) {
+                    openSearchModal(query);
+                } else {
+                    closeSearchModal();
+                }
+            });
+
+            modalSearchInput?.addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+                performLiveSearch(query);
+            });
+        });
+
+        // Search Modal Functions
+        function openSearchModal(initialQuery = '') {
+            const modal = document.getElementById('searchResultsModal');
+            const modalInput = document.getElementById('modalSearchInput');
+            if(!modal) return;
+
+            modal.classList.remove('hidden');
+            if(modalInput) {
+                modalInput.value = initialQuery;
+                modalInput.focus();
+            }
+            performLiveSearch(initialQuery);
+        }
+
+        function closeSearchModal() {
+            const modal = document.getElementById('searchResultsModal');
+            const globalInput = document.getElementById('globalSearch');
+            if(modal) modal.classList.add('hidden');
+            if(globalInput) globalInput.value = '';
+        }
+
+        function performLiveSearch(query) {
+            const container = document.getElementById('searchResultsContent');
+            const countLabel = document.getElementById('searchResultCount');
+            if(!container) return;
+
+            if(!query) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-4xl mb-3 text-slate-300"></i>
+                        <p class="font-bold text-sm">اكتب كلمة البحث لاستعراض نتائج الطلبات والعملاء والسائقين...</p>
+                    </div>
+                `;
+                if(countLabel) countLabel.innerText = 'تم العثور على 0 نتيجة';
+                return;
+            }
+
+            const q = query.toLowerCase();
+
+            // Match Orders
+            const matchedOrders = ordersState.filter(o => 
+                o.id.toLowerCase().includes(q) ||
+                o.customer.toLowerCase().includes(q) ||
+                o.phone.includes(q) ||
+                o.location.toLowerCase().includes(q) ||
+                o.driver.toLowerCase().includes(q) ||
+                o.service.toLowerCase().includes(q)
+            );
+
+            // Match Customers
+            const matchedCustomers = customersData.filter(c =>
+                c.name.toLowerCase().includes(q) ||
+                c.phone.includes(q) ||
+                c.type.toLowerCase().includes(q)
+            );
+
+            // Match Drivers
+            const matchedDrivers = driversData.filter(d =>
+                d.name.toLowerCase().includes(q) ||
+                d.phone.includes(q) ||
+                d.vehicle.toLowerCase().includes(q)
+            );
+
+            const totalCount = matchedOrders.length + matchedCustomers.length + matchedDrivers.length;
+            if(countLabel) countLabel.innerText = `تم العثور على ${totalCount} نتيجة`;
+
+            if(totalCount === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        <i class="fa-solid fa-box-open text-4xl mb-3 text-slate-300"></i>
+                        <p class="font-bold text-sm text-slate-600">لم يتم العثور على أي نتائج تطابق "${query}"</p>
+                        <p class="text-xs text-slate-400 mt-1">تأكد من كتابة الاسم أو رقم الهوية أو رقم الطلب بصورة صحيحة.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+
+            // Section 1: Orders
+            if(matchedOrders.length > 0) {
+                html += `
+                    <div>
+                        <h4 class="font-extrabold text-xs text-water-600 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-truck-droplet"></i> الطلبات المطابقة (${matchedOrders.length})
+                        </h4>
+                        <div class="space-y-2">
+                            ${matchedOrders.map(ord => `
+                                <div class="p-3.5 bg-slate-50 hover:bg-water-50/50 rounded-2xl border border-slate-200 transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-extrabold text-sm text-slate-900">#${ord.id}</span>
+                                            <span class="font-bold text-xs text-slate-700">${ord.customer}</span>
+                                            ${getStatusBadge(ord.status)}
+                                        </div>
+                                        <p class="text-xs text-slate-500 mt-1">
+                                            <i class="fa-solid fa-location-dot text-red-500 ml-1"></i> ${ord.location} • 
+                                            <span class="font-semibold text-slate-700">${ord.service}</span> • 
+                                            السائق: <strong>${ord.driver}</strong>
+                                        </p>
+                                    </div>
+                                    <div class="flex items-center gap-2 self-end sm:self-center">
+                                        ${ord.proofImg ? `
+                                            <button onclick="closeSearchModal(); openProofModal('${ord.id}')" class="bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-emerald-200">
+                                                <i class="fa-solid fa-camera ml-1"></i> الإثبات
+                                            </button>
+                                        ` : ''}
+                                        <button onclick="closeSearchModal(); switchTab('orders');" class="bg-water-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-water-700">
+                                            عرض بالجدول
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Section 2: Customers
+            if(matchedCustomers.length > 0) {
+                html += `
+                    <div>
+                        <h4 class="font-extrabold text-xs text-indigo-600 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-users"></i> العملاء المطابقون (${matchedCustomers.length})
+                        </h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            ${matchedCustomers.map(c => `
+                                <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex justify-between items-center">
+                                    <div>
+                                        <p class="font-extrabold text-xs text-slate-800">${c.name}</p>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">${c.phone} • ${c.type}</p>
+                                    </div>
+                                    <button onclick="closeSearchModal(); switchTab('customers')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold px-3 py-1.5 rounded-xl">
+                                        الملف
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Section 3: Drivers
+            if(matchedDrivers.length > 0) {
+                html += `
+                    <div>
+                        <h4 class="font-extrabold text-xs text-emerald-600 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-truck-moving"></i> السائقون المطابقون (${matchedDrivers.length})
+                        </h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            ${matchedDrivers.map(d => `
+                                <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex justify-between items-center">
+                                    <div>
+                                        <p class="font-extrabold text-xs text-slate-800">${d.name}</p>
+                                        <p class="text-[11px] text-water-600 font-bold mt-0.5">${d.vehicle}</p>
+                                    </div>
+                                    <button onclick="closeSearchModal(); switchTab('drivers')" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-emerald-200">
+                                        الأسطول
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Tab Switcher Function
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-view').forEach(view => view.classList.add('hidden'));
+            document.getElementById(`view-${tabId}`)?.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('nav-item-active');
+            });
+            document.getElementById(`nav-${tabId}`)?.classList.add('nav-item-active');
+
+            // Close sidebar on mobile after tab click
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('translate-x-full');
+            }
+        }
+
+        // Status Badge Helper
+        function getStatusBadge(status) {
+            switch(status) {
+                case 'completed':
+                    return `<span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-extrabold inline-flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> مكتمل وموثق
+                            </span>`;
+                case 'delivering':
+                    return `<span class="px-3 py-1 bg-sky-100 text-sky-800 rounded-full text-xs font-extrabold inline-flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-sky-600 pulse-live"></span> جاري التوصيل
+                            </span>`;
+                case 'pending':
+                    return `<span class="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-extrabold inline-flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> قيد الانتظار
+                            </span>`;
+                default:
+                    return `<span class="px-3 py-1 bg-rose-100 text-rose-800 rounded-full text-xs font-extrabold">ملغي</span>`;
+            }
+        }
+
+        // Render Overview Orders
+        function renderOverviewOrders() {
+            const tbody = document.getElementById('overviewOrdersTbody');
+            if(!tbody) return;
+            tbody.innerHTML = ordersState.slice(0, 4).map(ord => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-6 py-4 font-bold text-slate-900">#${ord.id}</td>
+                    <td class="px-6 py-4">
+                        <p class="font-bold text-slate-800">${ord.customer}</p>
+                        <p class="text-xs text-slate-400"><i class="fa-solid fa-location-dot text-red-500"></i> ${ord.location}</p>
+                    </td>
+                    <td class="px-6 py-4 font-semibold">${ord.service} (${ord.loads} رد)</td>
+                    <td class="px-6 py-4">${ord.driver}</td>
+                    <td class="px-6 py-4 text-xs">${ord.time}</td>
+                    <td class="px-6 py-4">${getStatusBadge(ord.status)}</td>
+                    <td class="px-6 py-4">
+                        ${ord.proofImg ? `
+                            <button onclick="openProofModal('${ord.id}')" class="text-water-600 hover:text-water-800 font-bold text-xs flex items-center gap-1.5 bg-water-50 px-2.5 py-1 rounded-lg border border-water-200">
+                                <i class="fa-solid fa-camera"></i> عرض التوثيق
+                            </button>
+                        ` : `<span class="text-xs text-slate-400">في انتظار التسليم</span>`}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <button onclick="openPrintInvoice('${ord.id}')" title="معاينة الفاتورة" class="text-slate-400 hover:text-water-600">
+                            <i class="fa-solid fa-receipt text-base"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Render Full Orders with Pagination
+        function renderFullOrders(statusFilter = currentOrdersFilter, page = currentOrdersPage) {
+            const tbody = document.getElementById('fullOrdersTbody');
+            const footer = document.getElementById('ordersPaginationFooter');
+            if(!tbody) return;
+
+            currentOrdersFilter = statusFilter;
+            let filtered = ordersState;
+            if(statusFilter !== 'all') {
+                filtered = ordersState.filter(o => o.status === statusFilter);
+            }
+
+            const totalItems = filtered.length;
+            const totalPages = Math.ceil(totalItems / ordersPerPage) || 1;
+            
+            if(page < 1) page = 1;
+            if(page > totalPages) page = totalPages;
+            currentOrdersPage = page;
+
+            const startIndex = (page - 1) * ordersPerPage;
+            const endIndex = Math.min(startIndex + ordersPerPage, totalItems);
+            const pagedOrders = filtered.slice(startIndex, endIndex);
+
+            if(pagedOrders.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="px-6 py-12 text-center text-slate-400 font-bold">
+                            <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
+                            لا توجد طلبات مسجلة في هذه الفئة حالياً.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                tbody.innerHTML = pagedOrders.map(ord => `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-6 py-4 font-bold text-slate-900">#${ord.id}</td>
+                        <td class="px-6 py-4">
+                            <p class="font-bold text-slate-800">${ord.customer}</p>
+                            <p class="text-xs text-slate-400">${ord.phone}</p>
+                        </td>
+                        <td class="px-6 py-4">
+                            <p class="text-xs text-slate-700">${ord.location}</p>
+                            <span class="text-[10px] text-water-600 font-mono">GPS: ${ord.gps}</span>
+                        </td>
+                        <td class="px-6 py-4 font-bold">${ord.service} <span class="text-xs text-slate-500 font-normal">(${ord.loads} ردود)</span></td>
+                        <td class="px-6 py-4">${ord.driver}</td>
+                        <td class="px-6 py-4 font-black text-slate-900">${ord.price} ر.س</td>
+                        <td class="px-6 py-4">${getStatusBadge(ord.status)}</td>
+                        <td class="px-6 py-4 text-center">
+                            ${ord.proofImg ? `
+                                <button onclick="openProofModal('${ord.id}')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-lg text-xs font-bold hover:bg-emerald-100 flex items-center justify-center gap-1 mx-auto">
+                                    <i class="fa-solid fa-image"></i> صورة الإثبات
+                                </button>
+                            ` : `<span class="text-xs text-slate-400">-</span>`}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            <div class="flex justify-center items-center gap-2">
+                                <button onclick="openPrintInvoice('${ord.id}')" class="p-1.5 text-slate-500 hover:text-water-600 bg-slate-100 rounded-lg">
+                                    <i class="fa-solid fa-print"></i>
+                                </button>
+                                <button onclick="promptDeleteOrder('${ord.id}')" title="حذف الطلب" class="p-1.5 text-slate-500 hover:text-rose-600 bg-slate-100 rounded-lg">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            if(footer) {
+                let pageButtonsHtml = '';
+                for(let i = 1; i <= totalPages; i++) {
+                    if(i === currentOrdersPage) {
+                        pageButtonsHtml += `<button onclick="changeOrdersPage(${i})" class="px-3.5 py-1.5 rounded-xl bg-water-600 text-white font-extrabold shadow-sm">${i}</button>`;
+                    } else {
+                        pageButtonsHtml += `<button onclick="changeOrdersPage(${i})" class="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700">${i}</button>`;
+                    }
+                }
+
+                const fromNum = totalItems === 0 ? 0 : startIndex + 1;
+                const toNum = endIndex;
+
+                footer.innerHTML = `
+                    <span class="font-bold text-slate-600">عرض ${fromNum} إلى ${toNum} من أصل ${totalItems} طلب</span>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="changeOrdersPage(${currentOrdersPage - 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed" ${currentOrdersPage === 1 ? 'disabled' : ''}>
+                            السابق
+                        </button>
+                        ${pageButtonsHtml}
+                        <button onclick="changeOrdersPage(${currentOrdersPage + 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed" ${currentOrdersPage === totalPages ? 'disabled' : ''}>
+                            التالي
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function changeOrdersPage(newPage) {
+            renderFullOrders(currentOrdersFilter, newPage);
+        }
+
+        function filterOrders(status) {
+            currentOrdersPage = 1;
+            document.querySelectorAll('.order-filter-btn').forEach(btn => {
+                if(btn.dataset.status === status) {
+                    btn.classList.add('bg-water-500', 'text-white');
+                    btn.classList.remove('bg-slate-100', 'text-slate-600');
+                } else {
+                    btn.classList.remove('bg-water-500', 'text-white');
+                    btn.classList.add('bg-slate-100', 'text-slate-600');
+                }
+            });
+            renderFullOrders(status, 1);
+        }
+
+        function renderCustomers() {
+            const grid = document.getElementById('customersGrid');
+            if(!grid) return;
+            grid.innerHTML = customersData.map(c => `
+                <div class="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm space-y-3">
+                    <div class="flex justify-between items-start">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-water-100 text-water-700 font-black flex items-center justify-center text-sm">
+                                ${c.name.charAt(0)}
+                            </div>
+                            <div>
+                                <h4 class="font-extrabold text-slate-800 text-sm">${c.name}</h4>
+                                <p class="text-xs text-slate-400">${c.type}</p>
+                            </div>
+                        </div>
+                        <span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">${c.status}</span>
+                    </div>
+                    <div class="pt-2 border-t border-slate-100 grid grid-cols-2 text-xs">
+                        <div>
+                            <span class="text-slate-400 block">إجمالي الطلبات</span>
+                            <span class="font-extrabold text-slate-800">${c.totalOrders} طلبات</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block">إجمالي المدفوعات</span>
+                            <span class="font-extrabold text-water-600">${c.totalSpent}</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 pt-2">
+                        <button onclick="showToast('جاري الاتصال بـ ${c.phone}', 'info')" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2 rounded-xl">
+                            <i class="fa-solid fa-phone ml-1"></i> اتصال
+                        </button>
+                        <button onclick="showToast('تم فتح محادثة WhatsApp', 'info')" class="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold py-2 rounded-xl">
+                            <i class="fa-brands fa-whatsapp ml-1"></i> واتساب
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        let currentDriverFilter = 'all';
+
+        function updateFleetStats() {
+            const total = driversData.length;
+            const available = driversData.filter(d => d.status === 'available').length;
+            const delivering = driversData.filter(d => d.status === 'delivering').length;
+            const maintenance = driversData.filter(d => d.status === 'maintenance').length;
+
+            const elTotal = document.getElementById('fleetTotalCount');
+            const elAvailable = document.getElementById('fleetAvailableCount');
+            const elDelivering = document.getElementById('fleetDeliveringCount');
+            const elMaintenance = document.getElementById('fleetMaintenanceCount');
+
+            if(elTotal) elTotal.innerText = total;
+            if(elAvailable) elAvailable.innerText = available;
+            if(elDelivering) elDelivering.innerText = delivering;
+            if(elMaintenance) elMaintenance.innerText = maintenance;
+
+            const btnAll = document.querySelector('.driver-filter-btn[data-driver-status="all"]');
+            const btnAvail = document.querySelector('.driver-filter-btn[data-driver-status="available"]');
+            const btnDeliv = document.querySelector('.driver-filter-btn[data-driver-status="delivering"]');
+            const btnMaint = document.querySelector('.driver-filter-btn[data-driver-status="maintenance"]');
+
+            if(btnAll) btnAll.innerText = `جميع السائقين (${total})`;
+            if(btnAvail) btnAvail.innerText = `متاح للخدمة (${available})`;
+            if(btnDeliv) btnDeliv.innerText = `في مهمة توصيل (${delivering})`;
+            if(btnMaint) btnMaint.innerText = `تحت الصيانة (${maintenance})`;
+        }
+
+        function renderDrivers(statusFilter = currentDriverFilter, searchQuery = '') {
+            updateFleetStats();
+            const grid = document.getElementById('driversGrid');
+            if(!grid) return;
+            currentDriverFilter = statusFilter;
+
+            let filtered = driversData;
+            if(statusFilter !== 'all') {
+                filtered = driversData.filter(d => d.status === statusFilter);
+            }
+
+            if(searchQuery.trim().length > 0) {
+                const q = searchQuery.toLowerCase();
+                filtered = filtered.filter(d => 
+                    d.name.toLowerCase().includes(q) ||
+                    d.phone.includes(q) ||
+                    d.plate.toLowerCase().includes(q) ||
+                    d.vehicle.toLowerCase().includes(q)
+                );
+            }
+
+            if(filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400">
+                        <i class="fa-solid fa-truck-moving text-4xl mb-3 text-slate-300"></i>
+                        <p class="font-bold text-sm text-slate-700">لم يتم العثور على أي سائقين في هذه الفئة.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(d => {
+                let badgeHtml = '';
+                if(d.status === 'available') {
+                    badgeHtml = `<span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-extrabold flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> متاح للخدمة</span>`;
+                } else if(d.status === 'delivering') {
+                    badgeHtml = `<span class="px-3 py-1 bg-sky-100 text-sky-800 rounded-full text-xs font-extrabold flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500 pulse-live"></span> في مهمة</span>`;
+                } else {
+                    badgeHtml = `<span class="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-extrabold flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> تحت الصيانة</span>`;
+                }
+
+                return `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm hover:shadow-md transition-all space-y-4 relative overflow-hidden group">
+                        <div class="flex justify-between items-start">
+                            <div class="flex items-center gap-3">
+                                <img src="${d.avatar}" alt="${d.name}" class="w-12 h-12 rounded-2xl object-cover border border-slate-200 shadow-inner">
+                                <div>
+                                    <h4 class="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
+                                        ${d.name}
+                                    </h4>
+                                    <span class="text-[10px] font-mono text-slate-400 font-bold">#${d.id} • ${d.phone}</span>
+                                </div>
+                            </div>
+                            ${badgeHtml}
+                        </div>
+
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-2 text-xs">
+                            <div class="flex justify-between items-center">
+                                <span class="text-slate-500 font-bold"><i class="fa-solid fa-truck text-water-600 ml-1"></i> الشاحنة:</span>
+                                <span class="font-extrabold text-slate-800">${d.vehicle}</span>
+                            </div>
+                            <div class="flex justify-between items-center border-t border-slate-200/60 pt-1.5">
+                                <span class="text-slate-500 font-bold"><i class="fa-solid fa-id-card text-amber-500 ml-1"></i> رقم اللوحة:</span>
+                                <span class="bg-slate-200 text-slate-800 font-mono text-[11px] font-black px-2 py-0.5 rounded">${d.plate}</span>
+                            </div>
+                            <div class="flex justify-between items-center border-t border-slate-200/60 pt-1.5">
+                                <span class="text-slate-500 font-bold"><i class="fa-solid fa-boxes-stacked text-emerald-500 ml-1"></i> سعة الصهريج:</span>
+                                <span class="font-bold text-emerald-700">${d.capacity}</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center text-[11px] font-bold text-slate-500 mb-1">
+                                <span>مستوى الوقود: ${d.fuel}</span>
+                                <span>التقييم: <strong class="text-amber-500 font-black">${d.rating} ★</strong> (${d.trips} رحلة)</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-500 rounded-full" style="width: ${d.fuel}"></div>
+                            </div>
+                        </div>
+
+                        <div class="text-xs bg-water-50/60 p-2.5 rounded-xl border border-water-100 text-water-800 font-medium truncate">
+                            <i class="fa-solid fa-circle-info text-water-600 ml-1"></i> ${d.currentTask}
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 pt-1 text-xs font-bold">
+                            <button onclick="showToast('جاري الاتصال بالسائق ${d.name}', 'info')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl text-center">
+                                <i class="fa-solid fa-phone"></i>
+                            </button>
+                            <button onclick="openDriverGpsModal('${d.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-2 rounded-xl text-center flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-location-dot"></i> GPS
+                            </button>
+                            <button onclick="openNewOrderModal()" class="bg-water-600 hover:bg-water-700 text-white py-2 rounded-xl text-center flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-plus text-[10px]"></i> مهمة
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterDrivers(status) {
+            document.querySelectorAll('.driver-filter-btn').forEach(btn => {
+                if(btn.dataset.driverStatus === status) {
+                    btn.classList.add('bg-water-600', 'text-white');
+                    btn.classList.remove('bg-slate-100', 'text-slate-600');
+                } else {
+                    btn.classList.remove('bg-water-600', 'text-white');
+                    btn.classList.add('bg-slate-100', 'text-slate-600');
+                }
+            });
+            renderDrivers(status, document.getElementById('driverSearchInput')?.value || '');
+        }
+
+        function searchDrivers(query) {
+            renderDrivers(currentDriverFilter, query);
+        }
+
+        function openNewDriverModal() {
+            document.getElementById('newDriverModal').classList.remove('hidden');
+        }
+        function closeNewDriverModal() {
+            document.getElementById('newDriverModal').classList.add('hidden');
+        }
+
+        function handleCreateDriver(e) {
+            e.preventDefault();
+            const newDrv = {
+                id: `DRV-10${driversData.length + 1}`,
+                name: document.getElementById('driverName').value,
+                phone: document.getElementById('driverPhone').value,
+                vehicle: document.getElementById('driverVehicle').value,
+                plate: document.getElementById('driverPlate').value,
+                capacity: document.getElementById('driverCapacity').value,
+                status: document.getElementById('driverStatus').value,
+                currentTask: 'جاهز لاستلام طلبات جديدة',
+                rating: '5.0',
+                trips: 0,
+                fuel: '100%',
+                avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+                lat: 24.7700,
+                lng: 46.6400
+            };
+            driversData.unshift(newDrv);
+            renderDrivers();
+            closeNewDriverModal();
+            showToast('تمت إضافة السائق الجديد للأسطول بنجاح!', 'success');
+        }
+
+        function openDriverGpsModal(drvId) {
+            const drv = driversData.find(d => d.id === drvId);
+            if(!drv) return;
+            document.getElementById('gpsModalTitle').innerText = `التتبع المباشر لمركبة السائق: ${drv.name}`;
+            document.getElementById('gpsDriverName').innerText = `${drv.name} • سرعة 38 كم/س`;
+            document.getElementById('gpsDriverTask').innerText = drv.currentTask;
+            document.getElementById('gpsDriverFuel').innerText = `الوقود ${drv.fuel} • سعة الصهريج ${drv.capacity}`;
+            document.getElementById('driverGpsModal').classList.remove('hidden');
+        }
+
+        function closeDriverGpsModal() {
+            document.getElementById('driverGpsModal').classList.add('hidden');
+        }
+
+        function renderInvoices() {
+            const tbody = document.getElementById('invoicesTbody');
+            if(!tbody) return;
+            tbody.innerHTML = ordersState.map(ord => {
+                const subtotal = (ord.price / 1.15).toFixed(2);
+                const vat = (ord.price - subtotal).toFixed(2);
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-6 py-4 font-mono font-bold text-water-700">#INV-${ord.id}</td>
+                        <td class="px-6 py-4 font-bold text-slate-800">${ord.customer}</td>
+                        <td class="px-6 py-4 text-xs">${ord.time}</td>
+                        <td class="px-6 py-4">${ord.service}</td>
+                        <td class="px-6 py-4 font-mono">${subtotal} ر.س</td>
+                        <td class="px-6 py-4 font-mono text-water-600">${vat} ر.س</td>
+                        <td class="px-6 py-4 font-mono font-black text-slate-900">${ord.price}.00 ر.س</td>
+                        <td class="px-6 py-4 text-center">
+                            <button onclick="openPrintInvoice('${ord.id}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 mx-auto">
+                                <i class="fa-solid fa-print"></i> الفاتورة
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Interactive Chart Setup (Chart.js)
+        function initCharts() {
+            const ctx1 = document.getElementById('revenueChart')?.getContext('2d');
+            if(ctx1) {
+                new Chart(ctx1, {
+                    type: 'line',
+                    data: {
+                        labels: ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'],
+                        datasets: [
+                            {
+                                label: 'عدد ردود المياه',
+                                data: [85, 102, 115, 128, 142, 160, 130],
+                                borderColor: '#0ea5e9',
+                                backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                                fill: true,
+                                tension: 0.4
+                            },
+                            {
+                                label: 'الإيرادات (مئات ر.س)',
+                                data: [110, 135, 150, 170, 184, 210, 175],
+                                borderColor: '#10b981',
+                                borderDash: [5, 5],
+                                fill: false,
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom' } }
+                    }
+                });
+            }
+
+            const ctx2 = document.getElementById('serviceDoughnutChart')?.getContext('2d');
+            if(ctx2) {
+                new Chart(ctx2, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['وايت 19 طن', 'وايت 12 طن', 'كراتين مياه'],
+                        datasets: [{
+                            data: [55, 30, 15],
+                            backgroundColor: ['#0ea5e9', '#10b981', '#6366f1']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }
+        }
+
+        // Modals & User Actions
+        function openNewOrderModal() {
+            document.getElementById('newOrderModal').classList.remove('hidden');
+        }
+        function closeNewOrderModal() {
+            document.getElementById('newOrderModal').classList.add('hidden');
+        }
+
+        function handleCreateOrder(e) {
+            e.preventDefault();
+            const newOrd = {
+                id: `ORD-0${Math.floor(100 + Math.random() * 900)}`,
+                customer: document.getElementById('orderCustomer').value,
+                phone: '05' + Math.floor(10000000 + Math.random() * 90000000),
+                location: document.getElementById('orderAddress').value,
+                gps: '24.7700, 46.6400',
+                service: document.getElementById('orderService').value,
+                loads: parseInt(document.getElementById('orderLoads').value),
+                driver: document.getElementById('orderDriver').value,
+                time: document.getElementById('orderSchedule').value,
+                status: 'pending',
+                price: 180 * parseInt(document.getElementById('orderLoads').value),
+                proofImg: ''
+            };
+            ordersState.unshift(newOrd);
+            renderOverviewOrders();
+            renderFullOrders();
+            closeNewOrderModal();
+            showToast('تمت إضافة الطلب الجديد بنجاح!', 'success');
+        }
+
+        function openProofModal(ordId) {
+            const ord = ordersState.find(o => o.id === ordId);
+            if(!ord) return;
+            document.getElementById('proofModalTitle').innerText = `إثبات التنفيذ لطلب #${ord.id}`;
+            document.getElementById('proofModalImg').src = ord.proofImg || 'https://images.unsplash.com/photo-1541888946425-d0fbb186a5b3?w=800&auto=format&fit=crop&q=80';
+            document.getElementById('proofDriver').innerText = ord.driver;
+            document.getElementById('proofCustomer').innerText = ord.customer;
+            document.getElementById('proofGPS').innerText = `${ord.gps} (${ord.location})`;
+            document.getElementById('proofModal').classList.remove('hidden');
+        }
+        function closeProofModal() {
+            document.getElementById('proofModal').classList.add('hidden');
+        }
+
+        function openPrintInvoice(ordId) {
+            const ord = ordersState.find(o => o.id === ordId);
+            if(!ord) return;
+            document.getElementById('printInvNum').innerText = `#INV-${ord.id}`;
+            document.getElementById('printCustName').innerText = `اسم العميل: ${ord.customer}`;
+            document.getElementById('printCustAddr').innerText = `العنوان: ${ord.location}`;
+            document.getElementById('printDriverName').innerText = `السائق: ${ord.driver}`;
+            document.getElementById('printService').innerText = `الخدمة: ${ord.service} - ${ord.loads} رد`;
+            document.getElementById('invTableDesc').innerText = `توصيل مياه شرب: ${ord.service}`;
+            document.getElementById('invTableTotal').innerText = `${ord.price}.00 ر.س`;
+            window.print();
+        }
+
+        // Delete Order Custom Modal Logic
+        let orderToDeleteId = null;
+
+        function promptDeleteOrder(ordId) {
+            orderToDeleteId = ordId;
+            const modal = document.getElementById('deleteConfirmModal');
+            const text = document.getElementById('deleteConfirmText');
+            if(text) text.innerText = `هل أنت تأكد من رغبتك في إزالة الطلب رقم #${ordId}؟ لا يمكن التراجع عن هذا الإجراء.`;
+            if(modal) modal.classList.remove('hidden');
+        }
+
+        function closeDeleteConfirmModal() {
+            orderToDeleteId = null;
+            const modal = document.getElementById('deleteConfirmModal');
+            if(modal) modal.classList.add('hidden');
+        }
+
+        function confirmDeleteOrder() {
+            if(!orderToDeleteId) return;
+            ordersState = ordersState.filter(o => o.id !== orderToDeleteId);
+            renderOverviewOrders();
+            renderFullOrders();
+            renderInvoices();
+            closeDeleteConfirmModal();
+            showToast('تم حذف الطلب بنجاح', 'success');
+        }
+
+        // Notification sender simulation
+        function sendPushNotification() {
+            const title = document.getElementById('notifTitle').value;
+            const body = document.getElementById('notifBody').value;
+            if(!title || !body) {
+                showToast('يرجى ملء كافة الحقول الإشعار', 'error');
+                return;
+            }
+            const logBox = document.getElementById('notificationsHistory');
+            logBox.innerHTML = `
+                <div class="p-4 bg-water-50 rounded-xl border border-water-200 flex justify-between items-start animate-in fade-in">
+                    <div class="flex gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-water-600 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-paper-plane text-sm"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs text-slate-800">${title}</h4>
+                            <p class="text-xs text-slate-500 mt-0.5">${body}</p>
+                            <span class="text-[10px] text-slate-400 mt-1 block">تطبيقات الجوال • الآن</span>
+                        </div>
+                    </div>
+                    <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">تم الإرسال</span>
+                </div>
+            ` + logBox.innerHTML;
+            document.getElementById('notifTitle').value = '';
+            document.getElementById('notifBody').value = '';
+            showToast('تم إرسال الإشعار بنجاح إلى جميع الأجهزة!', 'success');
+        }
+
+        // Mobile Screen Switcher
+        function switchMobileMockup(type) {
+            if(type === 'client') {
+                document.getElementById('screen-client-app').classList.remove('hidden');
+                document.getElementById('screen-driver-app').classList.add('hidden');
+                document.getElementById('btn-mockup-client').classList.add('bg-white', 'text-water-600', 'shadow-sm');
+                document.getElementById('btn-mockup-driver').classList.remove('bg-white', 'text-water-600', 'shadow-sm');
+            } else {
+                document.getElementById('screen-client-app').classList.add('hidden');
+                document.getElementById('screen-driver-app').classList.remove('hidden');
+                document.getElementById('btn-mockup-driver').classList.add('bg-white', 'text-water-600', 'shadow-sm');
+                document.getElementById('btn-mockup-client').classList.remove('bg-white', 'text-water-600', 'shadow-sm');
+            }
+        }
+
+        // Toast Helper
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
+            toast.className = `${bgColor} text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2 transition-all transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-info"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function toggleNotifDropdown() {
+            document.getElementById('notifDropdown').classList.toggle('hidden');
+        }
+
+        function refreshDashboardData() {
+            showToast('تم تحديث البيانات بالوقت الفعلي!', 'success');
+        }
+
+        function startLiveClock() {
+            setInterval(() => {
+                const now = new Date();
+                document.getElementById('liveClock').innerText = now.toLocaleTimeString('ar-SA');
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
