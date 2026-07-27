@@ -530,7 +530,7 @@
                         <h2 class="text-xl font-extrabold text-slate-800">قائمة العملاء والعقود</h2>
                         <p class="text-xs text-slate-500 mt-1">متابعة سجل طلبات العملاء والعناوين المحفوظة والاشتراكات.</p>
                     </div>
-                    <button onclick="showToast('تم فتح نافذة إضافة عميل جديد', 'info')" class="bg-water-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 hover:bg-water-700 transition-all">
+                    <button onclick="openNewCustomerModal()" class="bg-water-600 hover:bg-water-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-md shadow-water-600/20">
                         <i class="fa-solid fa-user-plus"></i>
                         <span>إضافة عميل جديد</span>
                     </button>
@@ -1203,6 +1203,69 @@
         </div>
     </div>
 
+    <!-- MODAL 7: NEW CUSTOMER MODAL (مودال إضافة عميل جديد) -->
+    <div id="newCustomerModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="bg-gradient-to-r from-water-600 to-water-700 text-white p-5 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus text-xl"></i>
+                    <h3 class="font-extrabold text-base">إضافة عميل جديد / عقد جديد</h3>
+                </div>
+                <button onclick="closeNewCustomerModal()" class="text-white/80 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="newCustomerForm" onsubmit="handleCreateCustomer(event)" class="p-6 space-y-4 text-xs font-bold text-slate-700">
+                <div>
+                    <label class="block mb-1">اسم العميل / المنشأة</label>
+                    <input type="text" id="custName" required placeholder="مثال: المهندس تركي آل الشيخ" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1">رقم الجوال</label>
+                        <input type="tel" id="custPhone" required placeholder="055xxxxxxx" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                    </div>
+                    <div>
+                        <label class="block mb-1">تصنيف العميل / العقار</label>
+                        <select id="custType" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                            <option value="سكني (فيلا)">سكني (فيلا)</option>
+                            <option value="تجاري / مشروع">تجاري / مشروع</option>
+                            <option value="مجمع مكاتب">مجمع مكاتب</option>
+                            <option value="فندق / قصر">فندق / قصر</option>
+                            <option value="مساجد وغراس">مساجد وغراس</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block mb-1">العنوان والحي</label>
+                        <input type="text" id="custAddress" required placeholder="الرياض - حي حطين" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                    </div>
+                    <div>
+                        <label class="block mb-1">حالة الاشتراك / العقد</label>
+                        <select id="custStatus" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 focus:ring-2 focus:ring-water-500">
+                            <option value="نشط">نشط 🟢</option>
+                            <option value="عقد دائم">عقد دائم 📜</option>
+                            <option value="تحت المتابعة">تحت المتابعة 🟡</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex gap-3">
+                    <button type="submit" class="flex-1 bg-water-600 hover:bg-water-700 text-white font-bold py-3 rounded-xl transition-all shadow-md">
+                        حفظ وإنشاء ملف العميل
+                    </button>
+                    <button type="button" onclick="closeNewCustomerModal()" class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl">
+                        إلغاء
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- PRINTABLE INVOICE AREA (Hidden normally, shown on print) -->
     <div id="printableInvoiceArea" class="hidden p-8 bg-white text-slate-900 font-sans">
         <div class="border-b-2 border-water-600 pb-4 flex justify-between items-center">
@@ -1682,6 +1745,37 @@
                 }
             });
             renderFullOrders(status, 1);
+        }
+
+        // Customer Management Functions
+        function openNewCustomerModal() {
+            document.getElementById('newCustomerModal').classList.remove('hidden');
+        }
+        function closeNewCustomerModal() {
+            document.getElementById('newCustomerModal').classList.add('hidden');
+        }
+
+        function handleCreateCustomer(e) {
+            e.preventDefault();
+            const name = document.getElementById('custName').value;
+            const phone = document.getElementById('custPhone').value;
+            const type = document.getElementById('custType').value;
+            const status = document.getElementById('custStatus').value;
+
+            const newCust = {
+                name: name,
+                phone: phone,
+                type: type,
+                totalOrders: 0,
+                totalSpent: '0.00 ر.س',
+                status: status
+            };
+
+            customersData.unshift(newCust);
+            renderCustomers();
+            closeNewCustomerModal();
+            document.getElementById('newCustomerForm').reset();
+            showToast(`تم إضافة العميل "${name}" بنجاح!`, 'success');
         }
 
         function renderCustomers() {
